@@ -21,6 +21,34 @@ namespace Calcpad.Cli
         private static int _width;
 
         internal static readonly string AppPath = AppContext.BaseDirectory;
+
+        // True when nobody can answer a "press any key" prompt: input is redirected,
+        // a file is converted in silent mode (-s, e.g. when started by a GUI), or
+        // CALCPAD_NONINTERACTIVE=1 is set. The CLI must never wait for input then.
+        private static readonly bool _nonInteractive = IsNonInteractive();
+
+        private static bool IsNonInteractive()
+        {
+            try
+            {
+                if (Console.IsInputRedirected)
+                    return true;
+            }
+            catch
+            {
+                return true;
+            }
+            if (string.Equals(Environment.GetEnvironmentVariable("CALCPAD_NONINTERACTIVE"), "1", StringComparison.Ordinal))
+                return true;
+
+            var args = Environment.GetCommandLineArgs();
+            for (var i = 1; i < args.Length; ++i)
+                if (string.Equals(args[i], "-s", StringComparison.Ordinal))
+                    return true;
+
+            return false;
+        }
+
         struct Line
         {
             private static readonly char[] GreekLetters = ['α', 'β', 'χ', 'δ', 'ε', 'φ', 'γ', 'η', 'ι', 'ø', 'κ', 'λ', 'μ', 'ν', 'ο', 'π', 'θ', 'ρ', 'σ', 'τ', 'υ', 'ϑ', 'ω', 'ξ', 'ψ', 'ζ'];
@@ -83,7 +111,7 @@ namespace Calcpad.Cli
                     Console.ForegroundColor = ConsoleColor.Red;
                     Console.WriteLine("\n" + Messages.Error + ": " + ex.Message);
                     Console.ResetColor();
-                    if (!Console.IsInputRedirected)
+                    if (!_nonInteractive)
                     {
                         Console.WriteLine(Messages.PressAnyKeyToContinue);
                         Console.ReadKey();
@@ -461,7 +489,7 @@ namespace Calcpad.Cli
         private static ConsoleKeyInfo WriteErrorAndWait(string message, string prompt = null)
         {
             WriteError(message, true);
-            if (Console.IsInputRedirected)
+            if (_nonInteractive)
                 return default;
 
             prompt ??= Messages.PressAnyKeyToContinue;
