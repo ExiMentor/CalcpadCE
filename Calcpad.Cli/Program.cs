@@ -125,6 +125,9 @@ namespace Calcpad.Cli
 
         static void Run()
         {
+            if (TryPrintVersion())
+                return;
+
             Thread.CurrentThread.CurrentUICulture = new CultureInfo(_currentCultureName);
             try
             {
@@ -526,12 +529,28 @@ namespace Calcpad.Cli
             return string.Empty;
         }
 
+        // `Cli --version` prints the engine version (plus the source revision when the
+        // build provides one) and exits without reading settings or waiting for input.
+        static bool TryPrintVersion()
+        {
+            var args = Environment.GetCommandLineArgs();
+            if (args.Length != 2 || !(args[1] is "--version" or "-V"))
+                return false;
+
+            Console.WriteLine($"CalcpadCE CLI {GetInformationalVersion()}");
+            Console.WriteLine($".NET {Environment.Version} {System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier}");
+            return true;
+        }
+
+        static string GetInformationalVersion() =>
+            Assembly.GetExecutingAssembly()
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "";
+
         static void Header(string Title, int drg)
         {
             try { Console.Clear(); } catch { }
-            var ver = Assembly.GetExecutingAssembly()
-                .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()
-                ?.InformationalVersion ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "";
+            var ver = GetInformationalVersion();
             var plusIndex = ver.IndexOf('+');
             if (plusIndex >= 0) ver = ver[..plusIndex];
             Console.WriteLine(new string('—', _width));
